@@ -1,0 +1,6 @@
+{
+  "name": "Sangamner Ward 4 — Smart Waste Management",
+  "description": "Municipal operations control center, IoT smart bin telemetry, complaints triage, collection dispatch, recycling handoff, and citizen reporting portal for Sangamner Ward 4.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

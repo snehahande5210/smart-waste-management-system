@@ -1,0 +1,46 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-background: #f4f6f4;
+  --color-surface: #ffffff;
+  --color-surface-muted: #ecf0ec;
+  --color-on-background: #14201a;
+  --color-on-surface: #14201a;
+  --color-muted: #52625a;
+  --color-border: #d5ded8;
+
+  --color-primary: #0f6b4f;
+  --color-primary-hover: #0b533d;
+  --color-primary-soft: #e2f2ec;
+  --color-on-primary: #ffffff;
+
+  --color-info: #1d5f8a;
+  --color-info-soft: #e5f1f8;
+  --color-warn: #9a5b0a;
+  --color-warn-soft: #fdf1df;
+  --color-danger: #a62b2b;
+  --color-danger-soft: #fbe8e8;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-background);
+    color: var(--color-on-background);
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
