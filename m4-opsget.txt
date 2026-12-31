@@ -1,0 +1,4 @@
+﻿56:.get() as { avg_fill: number };
+90:.get() as CountRow;
+149:.get() as { stops_total: number; stops_completed: number };
+178:.get() as { total_kg: number; verified_kg: number };

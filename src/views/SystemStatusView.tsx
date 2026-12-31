@@ -1,4 +1,4 @@
-import { RefreshCw, Send } from 'lucide-react';
+import { RefreshCw, Send, Zap } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { StatusBadge } from '../components/StatusBadge.tsx';
 import { API_PREFIX, DISPLAY_BACKEND_TARGET, probeEndpoint } from '../lib/api.ts';
@@ -9,6 +9,15 @@ interface SystemStatusViewProps {
   isRefreshing: boolean;
   onRefresh: () => void;
 }
+
+const MODULE_PROBES: Array<{ label: string; path: string }> = [
+  { label: 'Bins Summary', path: `${API_PREFIX}/bins/summary` },
+  { label: 'Complaints Summary', path: `${API_PREFIX}/complaints/summary` },
+  { label: 'Dispatch Summary', path: `${API_PREFIX}/dispatch/summary` },
+  { label: 'Recycling Summary', path: `${API_PREFIX}/recycling/summary` },
+  { label: 'AI Status', path: `${API_PREFIX}/ai/status` },
+  { label: 'Unknown Route (404 envelope)', path: `${API_PREFIX}/status` },
+];
 
 function ProbeCard({ title, result }: { title: string; result: ProbeResult | null }) {
   return (
@@ -74,6 +83,17 @@ export function SystemStatusView({
     }
   };
 
+  const handleQuickProbe = async (path: string) => {
+    setProbePath(path);
+    setProbing(true);
+    try {
+      const result = await probeEndpoint(path);
+      setCustomResult(result);
+    } finally {
+      setProbing(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <section className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-5 shadow-xs sm:flex-row sm:items-center">
@@ -116,6 +136,28 @@ export function SystemStatusView({
         <ProbeCard title="GET /health" result={connection.health} />
         <ProbeCard title="GET /health/ready" result={connection.readiness} />
       </div>
+
+      <section className="rounded-xl border border-border bg-surface p-5 shadow-xs">
+        <h3 className="text-sm font-semibold text-on-surface">Module Endpoint Quick Probes</h3>
+        <p className="mt-1 text-xs text-muted">
+          One-click live GET requests against every backend module summary route plus the
+          centralized 404 envelope for unknown paths.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {MODULE_PROBES.map((probe) => (
+            <button
+              key={probe.path}
+              type="button"
+              onClick={() => void handleQuickProbe(probe.path)}
+              disabled={probing}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-medium text-on-surface hover:border-primary/40 hover:bg-surface-muted disabled:opacity-60"
+            >
+              <Zap className="h-3.5 w-3.5 text-primary" />
+              <span>{probe.label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
 
       <section className="rounded-xl border border-border bg-surface p-5 shadow-xs">
         <h3 className="text-sm font-semibold text-on-surface">

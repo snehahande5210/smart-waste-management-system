@@ -20,6 +20,11 @@ export interface AppConfig {
   readonly corsOrigins: readonly string[];
   readonly shutdownTimeoutMs: number;
   readonly adminAccessKey: string;
+  readonly bootstrapAdminEmail: string;
+  readonly bootstrapAdminPassword: string;
+  readonly authSessionTtlHours: number;
+  readonly geminiApiKey: string;
+  readonly aiModel: string;
 }
 
 export class ConfigValidationError extends Error {
@@ -158,6 +163,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   );
   const adminAccessKey =
     env.ADMIN_ACCESS_KEY?.trim() || (nodeEnv === 'production' ? '' : 'ward4-admin');
+  const bootstrapAdminEmail = (
+    env.BOOTSTRAP_ADMIN_EMAIL?.trim() || (nodeEnv === 'production' ? '' : 'admin@ward4.local')
+  ).toLowerCase();
+  const bootstrapAdminPassword =
+    env.BOOTSTRAP_ADMIN_PASSWORD || (nodeEnv === 'production' ? '' : 'Admin@Ward4!2026');
+  const authSessionTtlHours = parsePositiveInt(
+    env.AUTH_SESSION_TTL_HOURS,
+    24,
+    'AUTH_SESSION_TTL_HOURS',
+    1,
+    720,
+    issues,
+  );
+  const geminiApiKey = (env.GEMINI_API_KEY ?? '').trim();
+  const aiModel = (env.AI_MODEL ?? '').trim() || 'gemini-2.0-flash';
 
   if (issues.length > 0) {
     throw new ConfigValidationError(issues);
@@ -175,5 +195,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     corsOrigins: Object.freeze([...corsOrigins]),
     shutdownTimeoutMs,
     adminAccessKey,
+    bootstrapAdminEmail,
+    bootstrapAdminPassword,
+    authSessionTtlHours,
+    geminiApiKey,
+    aiModel,
   });
 }

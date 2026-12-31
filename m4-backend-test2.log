@@ -1,0 +1,100 @@
+﻿
+> smart-waste-backend@0.1.0 test
+> tsx --test "tests/foundation/*.test.ts" "tests/collections/*.test.ts" "tests/auth/*.test.ts" "tests/bins/*.test.ts" "tests/complaints/*.test.ts" "tests/dispatch/*.test.ts" "tests/recycling/*.test.ts" "tests/ops/*.test.ts" "tests/ai/*.test.ts"
+
+Γû╢ Module 4: Gemini AI insights integration
+  Γ£ö reports capability status publicly and fails closed without an API key (815.9759ms)
+Γ£ö Module 4: Gemini AI insights integration (820.5494ms)
+Γû╢ Module 1: authentication, authorization & user management
+  Γ£ö registers citizens strictly as citizen, validates inputs, and supports login/profile/sessions (1595.3357ms)
+  Γ£ö enforces RBAC across /users and /collections, admin CRUD, and last-admin protections (1130.1504ms)
+  Γ£ö rate-limits repeated login attempts with 429 and Retry-After (4434.8788ms)
+Γ£ö Module 1: authentication, authorization & user management (7163.0515ms)
+Γû╢ Module 2: IoT smart bins & telemetry
+  Γ£ö lists seeded bins publicly without exposing sensor keys, and enforces RBAC on mutations (1172.2878ms)
+  Γ£ö ingests IoT telemetry via X-Sensor-Key, generates/deduplicates/resolves alerts, and rotates keys (327.1593ms)
+Γ£ö Module 2: IoT smart bins & telemetry (1502.0175ms)
+Γû╢ QR home-to-home waste collection module
+  Γ£ö protects admin endpoints and enforces unique QR tokens per household (359.1848ms)
+  Γ£ö runs the full QR scan -> pickup -> consent GPS -> assign worker -> complete workflow (103.932ms)
+  Γ£ö fails closed when ADMIN_ACCESS_KEY is empty (21.1238ms)
+Γ£ö QR home-to-home waste collection module (486.6525ms)
+Γû╢ Module 3: complaints triage & citizen reporting portal
+  Γ£ö links seeded and submitted complaints to smart bins and enforces privacy on public tracking (429.6492ms)
+  Γ£ö enforces RBAC across triage, staff assignment, privacy of contact info, and terminal status rules (997.3868ms)
+Γ£ö Module 3: complaints triage & citizen reporting portal (1430.827ms)
+Γû╢ Module 4: collection dispatch routes
+  Γ£ö exposes seeded routes publicly and enforces RBAC on dispatch mutations (822.9095ms)
+  Γ£û runs create route -> add stop -> start -> stop completion -> auto-complete lifecycle (513.9158ms)
+Γ£û Module 4: collection dispatch routes (1340.6685ms)
+Γû╢ application foundation
+  Γ£ö responds with health status and request id on GET /health (136.4993ms)
+  Γ£ö reports readiness on GET /health/ready and returns 503 when database is closed (31.5324ms)
+  Γ£ö returns common error format for unknown routes (15.8334ms)
+  Γ£ö handles malformed JSON request bodies with 400 INVALID_JSON (57.0562ms)
+  Γ£ö supports modular route registration and centralized error handling (30.2773ms)
+Γ£ö application foundation (275.7246ms)
+Γû╢ loadConfig
+  Γ£ö returns sensible defaults for development environment (3.2237ms)
+  Γ£ö defaults test environment to silent logging and in-memory database (0.2634ms)
+  Γ£ö parses valid explicit overrides (0.6676ms)
+  Γ£ö throws ConfigValidationError when DATABASE_PATH is missing in production (1.0531ms)
+  Γ£ö collects multiple validation issues for invalid runtime values (0.3753ms)
+Γ£ö loadConfig (8.1548ms)
+Γû╢ database client and migrator
+  Γ£ö connects to an in-memory SQLite database and reports healthy status (3.6893ms)
+  Γ£ö handles zero migration files and initializes schema_migrations table (4.8258ms)
+  Γ£ö applies SQL migrations in order and is idempotent on re-run (40.4391ms)
+  Γ£ö rolls back a failing migration without recording it as applied (11.0113ms)
+Γ£ö database client and migrator (63.4527ms)
+Γû╢ createLogger
+  Γ£ö filters log entries below configured threshold (3.7391ms)
+  Γ£ö includes child bindings in emitted log lines (0.5168ms)
+Γ£ö createLogger (7.3126ms)
+Γû╢ Module 4: municipal ops report & notifications feed
+  Γ£û aggregates all module snapshots for admin/operator only and records module events (422.238ms)
+  Γ£ö scopes notifications by audience and notifies the owning citizen on resolution (289.742ms)
+Γ£û Module 4: municipal ops report & notifications feed (714.4954ms)
+Γû╢ Module 4: recycling handoff batches
+  Γ£ö exposes seeded diversion data publicly and enforces lifecycle RBAC (498.4182ms)
+  Γ£ö runs handoff -> verify weigh-in -> process lifecycle with terminal status protection (363.9543ms)
+Γ£ö Module 4: recycling handoff batches (863.958ms)
+Γä╣ tests 33
+Γä╣ suites 12
+Γä╣ pass 31
+Γä╣ fail 2
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 10814.4814
+
+Γ£û failing tests:
+
+test at tests\dispatch\dispatch.test.ts:179:3
+Γ£û runs create route -> add stop -> start -> stop completion -> auto-complete lifecycle (513.9158ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'token')
+      at TestContext.<anonymous> (C:\Users\saideep\Downloads\smart waste zip\backend\tests\dispatch\dispatch.test.ts:219:63)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1019:7)
+
+test at tests\ops\ops.test.ts:140:3
+Γ£û aggregates all module snapshots for admin/operator only and records module events (422.238ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(report.collections.households >= 1)
+  
+      at TestContext.<anonymous> (C:\Users\saideep\Downloads\smart waste zip\backend\tests\ops\ops.test.ts:197:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1950:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+

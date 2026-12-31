@@ -1,34 +1,41 @@
 import {
   Activity,
+  Building2,
   LayoutDashboard,
   Layers,
   MapPin,
   MessageSquareWarning,
   QrCode,
   Recycle,
+  ShieldCheck,
   Trash2,
   Truck,
   X,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
-import type { BackendConnectionState, NavView } from '../types/waste.ts';
+import type { AuthUser, BackendConnectionState, NavView } from '../types/waste.ts';
 
 interface NavItem {
   id: NavView;
   label: string;
   icon: ComponentType<{ className?: string }>;
   live?: boolean;
+  adminOnly?: boolean;
+  roles?: AuthUser['role'][];
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'overview', label: 'Control Center', icon: LayoutDashboard },
-  { id: 'bins', label: 'Smart Bins & QR', icon: Trash2 },
-  { id: 'tracking', label: 'Live Tracking', icon: MapPin, live: true },
-  { id: 'segregation', label: 'Waste Segregation', icon: Layers },
-  { id: 'complaints', label: 'Complaints Triage', icon: MessageSquareWarning },
-  { id: 'dispatch', label: 'Collection Dispatch', icon: Truck },
-  { id: 'recycling', label: 'Recycling Handoff', icon: Recycle },
-  { id: 'citizen', label: 'Citizen Portal', icon: QrCode },
+  { id: 'overview', label: 'Control Center', icon: LayoutDashboard, adminOnly: true },
+  { id: 'municipal', label: 'Municipal Dashboard', icon: Building2, live: true },
+  { id: 'auth', label: 'Account & Users', icon: ShieldCheck },
+  { id: 'staff', label: 'Staff & Supervisors', icon: Building2, live: true, adminOnly: true },
+  { id: 'bins', label: 'Smart Bins & QR', icon: Trash2, adminOnly: true },
+  { id: 'tracking', label: 'Live Tracking', icon: MapPin, live: true, adminOnly: true },
+  { id: 'segregation', label: 'Waste Segregation', icon: Layers, adminOnly: true },
+  { id: 'complaints', label: 'Complaints Triage', icon: MessageSquareWarning, live: true, adminOnly: true },
+  { id: 'dispatch', label: 'Collection Dispatch', icon: Truck, live: true, adminOnly: true },
+  { id: 'recycling', label: 'Recycling Handoff', icon: Recycle, live: true, adminOnly: true },
+  { id: 'citizen', label: 'Citizen Portal', icon: QrCode, roles: ['citizen'] },
   { id: 'system', label: 'System & API', icon: Activity, live: true },
 ];
 
@@ -36,6 +43,7 @@ interface SidebarProps {
   activeView: NavView;
   onSelect: (view: NavView) => void;
   connection: BackendConnectionState;
+  currentUser: AuthUser | null;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -70,6 +78,7 @@ export function Sidebar({
   activeView,
   onSelect,
   connection,
+  currentUser,
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
@@ -119,7 +128,12 @@ export function Sidebar({
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Main navigation">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => {
+            if (item.adminOnly && currentUser && currentUser.role !== 'admin') return false;
+            if (item.roles && currentUser && !item.roles.includes(currentUser.role)) return false;
+            if (currentUser && currentUser.role !== 'admin' && !item.roles && !item.adminOnly && item.id !== 'municipal' && item.id !== 'auth' && item.id !== 'system') return false;
+            return true;
+          }).map((item) => {
             const Icon = item.icon;
             const active = activeView === item.id;
             return (
@@ -151,7 +165,28 @@ export function Sidebar({
           })}
         </nav>
 
-        <div className="border-t border-border p-4">
+        <div className="space-y-2 border-t border-border p-4">
+          <button
+            type="button"
+            onClick={() => {
+              onSelect('auth');
+              onCloseMobile();
+            }}
+            className="flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2 text-left transition-colors hover:border-primary/40 hover:bg-surface-muted/60"
+          >
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[11px] font-bold text-primary">
+              {currentUser ? currentUser.fullName.slice(0, 2).toUpperCase() : <ShieldCheck className="h-3.5 w-3.5" />}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold text-on-surface">
+                {currentUser ? currentUser.fullName : 'Sign In / Register'}
+              </p>
+              <p className="truncate font-mono text-[10px] uppercase text-muted">
+                {currentUser ? currentUser.role : 'guest'}
+              </p>
+            </div>
+          </button>
+
           <button
             type="button"
             onClick={() => {

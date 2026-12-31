@@ -1,5 +1,9 @@
 import {
+  Activity,
+  AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
   Download,
   ExternalLink,
   LogOut,
@@ -14,9 +18,18 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import smartDustbinsImg from '../assets/images/smart-dustbins.jpg';
 import { AdminAccessCard } from '../components/AdminAccessCard.tsx';
+import { BinDetailModal } from '../components/BinDetailModal.tsx';
 import { QrStickerModal } from '../components/QrStickerModal.tsx';
 import { SparkBar } from '../components/SparkBar.tsx';
-import { PreviewNotice, StatusBadge } from '../components/StatusBadge.tsx';
+import { StatusBadge } from '../components/StatusBadge.tsx';
+import {
+  acknowledgeBinAlert,
+  createSmartBin,
+  fetchBinAlerts,
+  fetchSmartBins,
+  formatRelativeTime,
+  resolveBinAlert,
+} from '../lib/binsApi.ts';
 import {
   buildHouseholdQrUrl,
   CollectionsApiError,
@@ -24,39 +37,80 @@ import {
   registerHousehold,
 } from '../lib/collectionsApi.ts';
 import type {
-  BinStatus,
+  AuthUser,
+  BinAlertRecord,
+  BinsSummary,
+  BinStream,
   HouseholdRecord,
   HouseholdWasteStream,
-  SmartBin,
+  SmartBinRecord,
+  SmartBinStatus,
 } from '../types/waste.ts';
 
 interface BinsViewProps {
-  bins: SmartBin[];
+  smartBins: SmartBinRecord[];
+  binsSummary: BinsSummary | null;
+  onRefreshBins: () => void;
+  authToken: string | null;
+  currentUser: AuthUser | null;
   adminToken: string | null;
   onAdminAuthenticated: (token: string) => void;
   onAdminLogout: () => void;
   onOpenCitizenQr: (household: HouseholdRecord) => void;
 }
 
-const STATUS_FILTERS: Array<'All' | BinStatus> = [
+const STATUS_FILTERS: Array<'All' | SmartBinStatus> = [
   'All',
   'Critical',
   'Attention',
   'Normal',
   'Offline',
+  'Maintenance',
 ];
 
+const BIN_STREAMS: BinStream[] = ['Dry', 'Wet', 'Mixed', 'Recyclable'];
 const WASTE_STREAMS: HouseholdWasteStream[] = ['Wet & Dry', 'Wet', 'Dry', 'Recyclable'];
 
+const BIN_STATUS_TONE: Record<SmartBinStatus, 'danger' | 'warn' | 'neutral' | 'success' | 'info'> = {
+  Critical: 'danger',
+  Attention: 'warn',
+  Offline: 'neutral',
+  Maintenance: 'info',
+  Normal: 'success',
+};
+
 export function BinsView({
-  bins,
+  smartBins,
+  binsSummary,
+  onRefreshBins,
+  authToken,
+  currentUser,
   adminToken,
   onAdminAuthenticated,
   onAdminLogout,
   onOpenCitizenQr,
 }: BinsViewProps) {
   const [query, setQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'All' | BinStatus>('All');
+  const [statusFilter, setStatusFilter] = useState<'All' | SmartBinStatus>('All');
+  const [filteredBins, setFilteredBins] = useState<SmartBinRecord[]>(smartBins);
+  const [binsLoading, setBinsLoading] = useState(false);
+  const [binsError, setBinsError] = useState<string | null>(null);
+  const [selectedBinId, setSelectedBinId] = useState<number | null>(null);
+
+  const [alerts, setAlerts] = useState<BinAlertRecord[]>([]);
+  const [showCreateBin, setShowCreateBin] = useState(false);
+  const [creatingBin, setCreatingBin] = useState(false);
+  const [newBinKey, setNewBinKey] = useState<{ binCode: string; sensorKey: string } | null>(null);
+  const [copiedBinKey, setCopiedBinKey] = useState(false);
+  const [nbCode, setNbCode] = useState('');
+  const [nbLocation, setNbLocation] = useState('');
+  const [nbZone, setNbZone] = useState('Zone A');
+  const [nbStream, setNbStream] = useState<BinStream>('Mixed');
+  const [nbCapacity, setNbCapacity] = useState('240');
+
+  const role = currentUser?.role;
+  const isStaff = Boolean(authToken && (role === 'admin' || role === 'operator' || role === 'worker'));
+  const isManager = Boolean(authToken && (role === 'admin' || role === 'operator'));
 
   // Household QR Registry state (backed by SQLite via /api/v1/collections/households)
   const [households, setHouseholds] = useState<HouseholdRecord[]>([]);
@@ -74,6 +128,82 @@ export function BinsView({
   const [newAddress, setNewAddress] = useState('');
   const [newZone, setNewZone] = useState('Zone A');
   const [newStream, setNewStream] = useState<HouseholdWasteStream>('Wet & Dry');
+
+  // Keep live filtered bins synced with API
+  const loadFilteredBins = useCallback(
+    async (signal?: AbortSignal) => {
+      setBinsLoading(true);
+      setBinsError(null);
+      try {
+        const [binsRes, alertsRes] = await Promise.all([
+          fetchSmartBins({ search: query, status: statusFilter }, signal),
+          fetchBinAlerts({ status: 'open' }, signal),
+        ]);
+        if (!signal?.aborted) {
+          setFilteredBins(binsRes.bins);
+          setAlerts(alertsRes.alerts);
+        }
+      } catch (err) {
+        if (!signal?.aborted) {
+          setBinsError(err instanceof Error ? err.message : 'Unable to load smart bins.');
+        }
+      } finally {
+        if (!signal?.aborted) {
+          setBinsLoading(false);
+        }
+      }
+    },
+    [query, statusFilter],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadFilteredBins(controller.signal);
+    return () => controller.abort();
+  }, [loadFilteredBins, smartBins]);
+
+  const handleCreateSmartBin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!authToken) return;
+    setCreatingBin(true);
+    setBinsError(null);
+    setNewBinKey(null);
+    try {
+      const res = await createSmartBin(authToken, {
+        binCode: nbCode.trim().toUpperCase(),
+        location: nbLocation.trim(),
+        zone: nbZone.trim(),
+        stream: nbStream,
+        capacityLiters: Number(nbCapacity) || 240,
+      });
+      setNewBinKey({ binCode: res.bin.binCode, sensorKey: res.sensorKey });
+      setCopiedBinKey(false);
+      setNbCode('');
+      setNbLocation('');
+      setShowCreateBin(false);
+      onRefreshBins();
+      void loadFilteredBins();
+    } catch (err) {
+      setBinsError(err instanceof Error ? err.message : 'Unable to register smart bin.');
+    } finally {
+      setCreatingBin(false);
+    }
+  };
+
+  const handleAlertAction = async (alertId: number, action: 'ack' | 'resolve') => {
+    if (!authToken) return;
+    try {
+      if (action === 'ack') {
+        await acknowledgeBinAlert(authToken, alertId);
+      } else {
+        await resolveBinAlert(authToken, alertId);
+      }
+      onRefreshBins();
+      void loadFilteredBins();
+    } catch (err) {
+      setBinsError(err instanceof Error ? err.message : 'Unable to update alert.');
+    }
+  };
 
   const loadHouseholds = useCallback(
     async (signal?: AbortSignal) => {
@@ -235,26 +365,24 @@ export function BinsView({
     win.document.close();
   };
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return bins.filter((bin) => {
-      if (statusFilter !== 'All' && bin.status !== statusFilter) {
-        return false;
-      }
-      if (!q) {
-        return true;
-      }
-      return (
-        bin.code.toLowerCase().includes(q) ||
-        bin.location.toLowerCase().includes(q) ||
-        bin.zone.toLowerCase().includes(q) ||
-        bin.stream.toLowerCase().includes(q)
-      );
-    });
-  }, [bins, query, statusFilter]);
+  const summary = useMemo<BinsSummary>(
+    () =>
+      binsSummary ?? {
+        total: smartBins.length,
+        normal: smartBins.filter((b) => b.status === 'Normal').length,
+        attention: smartBins.filter((b) => b.status === 'Attention').length,
+        critical: smartBins.filter((b) => b.status === 'Critical').length,
+        offline: smartBins.filter((b) => b.status === 'Offline').length,
+        maintenance: smartBins.filter((b) => b.status === 'Maintenance').length,
+        avgFillPercent: 0,
+        openAlerts: alerts.length,
+      },
+    [binsSummary, smartBins, alerts.length],
+  );
 
   return (
     <div className="space-y-6">
+      {/* Live Smart Dustbins Hero Banner */}
       <section className="overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
         <div className="grid grid-cols-1 md:grid-cols-12">
           <div className="flex flex-col justify-center p-5 md:col-span-7">
@@ -262,21 +390,24 @@ export function BinsView({
               Solar-Powered IoT Smart Dustbins
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-muted">
-              Ultrasonic fill-level sensors with LED status indicators help Ward 4 teams
-              prioritize full bins before overflow occurs.
+              Live SQLite-backed fill-level telemetry, automatic overflow/battery alerts, and
+              per-bin <code className="font-mono">X-Sensor-Key</code> hardware ingestion for Ward 4.
             </p>
-            <div className="mt-4 flex flex-wrap gap-3 font-mono text-xs">
+            <div className="mt-4 flex flex-wrap gap-2.5 font-mono text-xs">
               <span className="rounded-lg border border-border bg-surface-muted/60 px-3 py-1.5 text-on-surface">
-                Total: <strong>{bins.length}</strong>
+                Total: <strong>{summary.total}</strong>
               </span>
               <span className="rounded-lg border border-danger/20 bg-danger-soft px-3 py-1.5 text-danger">
-                Critical: <strong>{bins.filter((b) => b.status === 'Critical').length}</strong>
+                Critical: <strong>{summary.critical}</strong>
               </span>
               <span className="rounded-lg border border-warn/20 bg-warn-soft px-3 py-1.5 text-warn">
-                Attention: <strong>{bins.filter((b) => b.status === 'Attention').length}</strong>
+                Attention: <strong>{summary.attention}</strong>
               </span>
               <span className="rounded-lg border border-primary/20 bg-primary-soft px-3 py-1.5 text-primary">
-                Normal: <strong>{bins.filter((b) => b.status === 'Normal').length}</strong>
+                Avg Fill: <strong>{summary.avgFillPercent}%</strong>
+              </span>
+              <span className="rounded-lg border border-danger/20 bg-danger-soft px-3 py-1.5 text-danger">
+                Alerts: <strong>{summary.openAlerts}</strong>
               </span>
             </div>
           </div>
@@ -291,6 +422,302 @@ export function BinsView({
           </div>
         </div>
       </section>
+
+      {/* Open Telemetry Alerts Strip */}
+      {alerts.length > 0 && (
+        <section className="space-y-2.5 rounded-xl border border-warn/30 bg-warn-soft/50 p-4">
+          <div className="flex items-center justify-between">
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-warn">
+              <AlertTriangle className="h-4 w-4" />
+              <span>Open Smart Bin Alerts ({alerts.length})</span>
+            </h3>
+          </div>
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+            {alerts.slice(0, 6).map((alert) => (
+              <div
+                key={alert.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBinId(alert.binId)}
+                      className="font-mono text-[11px] font-bold text-primary hover:underline"
+                    >
+                      {alert.binCode}
+                    </button>
+                    <StatusBadge
+                      label={alert.alertType}
+                      tone={alert.severity === 'high' ? 'danger' : 'warn'}
+                    />
+                  </div>
+                  <p className="mt-0.5 truncate text-muted">{alert.message}</p>
+                </div>
+                {isStaff && (
+                  <div className="flex shrink-0 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => void handleAlertAction(alert.id, 'ack')}
+                      className="rounded border border-border px-2 py-1 text-[11px] font-medium hover:bg-surface-muted"
+                    >
+                      Ack
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleAlertAction(alert.id, 'resolve')}
+                      className="rounded bg-primary-soft px-2 py-1 text-[11px] font-semibold text-primary hover:bg-primary hover:text-on-primary"
+                    >
+                      Resolve
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Live Smart Bins Controls & Table */}
+      <section className="space-y-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative w-full sm:max-w-xs">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search bin code, zone, location..."
+              className="w-full rounded-lg border border-border bg-surface py-2 pr-3 pl-9 text-sm text-on-surface placeholder:text-muted focus:border-primary focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {STATUS_FILTERS.map((status) => (
+              <button
+                key={status}
+                type="button"
+                onClick={() => setStatusFilter(status)}
+                className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  statusFilter === status
+                    ? 'border-primary bg-primary text-on-primary'
+                    : 'border-border bg-surface text-muted hover:bg-surface-muted hover:text-on-surface'
+                }`}
+              >
+                {status}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => {
+                onRefreshBins();
+                void loadFilteredBins();
+              }}
+              disabled={binsLoading}
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-on-surface hover:bg-surface-muted disabled:opacity-60"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${binsLoading ? 'animate-spin' : ''}`} />
+            </button>
+
+            {isManager && (
+              <button
+                type="button"
+                onClick={() => setShowCreateBin((prev) => !prev)}
+                className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary hover:bg-primary-hover"
+              >
+                {showCreateBin ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                <span>{showCreateBin ? 'Cancel' : 'Register Bin'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {showCreateBin && isManager && (
+          <form
+            onSubmit={handleCreateSmartBin}
+            className="space-y-3 rounded-xl border border-primary/25 bg-primary-soft/30 p-4"
+          >
+            <h3 className="text-xs font-semibold text-on-surface">
+              Register New IoT Smart Bin (generates unique X-Sensor-Key)
+            </h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <input
+                type="text"
+                required
+                value={nbCode}
+                onChange={(e) => setNbCode(e.target.value)}
+                placeholder="Bin ID (e.g. W4-BN-025)"
+                className="rounded-lg border border-border bg-surface px-3 py-2 font-mono text-xs text-on-surface"
+              />
+              <input
+                type="text"
+                required
+                value={nbLocation}
+                onChange={(e) => setNbLocation(e.target.value)}
+                placeholder="Location landmark"
+                className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-on-surface"
+              />
+              <input
+                type="text"
+                required
+                value={nbZone}
+                onChange={(e) => setNbZone(e.target.value)}
+                placeholder="Zone"
+                className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-on-surface"
+              />
+              <select
+                value={nbStream}
+                onChange={(e) => setNbStream(e.target.value as BinStream)}
+                className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-on-surface"
+              >
+                {BIN_STREAMS.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                min="20"
+                max="10000"
+                required
+                value={nbCapacity}
+                onChange={(e) => setNbCapacity(e.target.value)}
+                placeholder="Liters"
+                className="rounded-lg border border-border bg-surface px-3 py-2 font-mono text-xs text-on-surface"
+              />
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={creatingBin}
+                className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60"
+              >
+                {creatingBin ? 'Registering...' : 'Create Smart Bin'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {newBinKey && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary-soft px-4 py-3 text-xs text-primary">
+            <div>
+              <p className="font-semibold">
+                Smart bin <code className="font-mono">{newBinKey.binCode}</code> created. Copy its one-time IoT sensor key:
+              </p>
+              <p className="mt-1 font-mono text-on-surface">{newBinKey.sensorKey}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard.writeText(newBinKey.sensorKey);
+                setCopiedBinKey(true);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-3 py-1.5 font-semibold text-on-surface"
+            >
+              {copiedBinKey ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}
+              <span>{copiedBinKey ? 'Copied' : 'Copy Key'}</span>
+            </button>
+          </div>
+        )}
+
+        {binsError && (
+          <div className="rounded-lg border border-danger/25 bg-danger-soft px-3.5 py-2 text-xs font-medium text-danger">
+            {binsError}
+          </div>
+        )}
+
+        <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border bg-surface-muted/60 text-xs font-medium text-muted">
+                <tr>
+                  <th className="px-4 py-3">Bin ID</th>
+                  <th className="px-4 py-3">Location &amp; Zone</th>
+                  <th className="px-4 py-3">Stream</th>
+                  <th className="px-4 py-3">Fill Level</th>
+                  <th className="px-4 py-3">Battery</th>
+                  <th className="px-4 py-3">Temp</th>
+                  <th className="px-4 py-3">Updated</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Telemetry</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/70">
+                {filteredBins.map((bin) => (
+                  <tr
+                    key={bin.id}
+                    onClick={() => setSelectedBinId(bin.id)}
+                    className="cursor-pointer hover:bg-surface-muted/30"
+                  >
+                    <td className="px-4 py-3 font-mono text-xs font-semibold text-on-surface">
+                      {bin.binCode}
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="text-sm font-medium text-on-surface">{bin.location}</p>
+                      <p className="text-xs text-muted">
+                        {bin.zone} · {bin.capacityLiters} L
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-on-surface">{bin.stream}</td>
+                    <td className="px-4 py-3">
+                      <SparkBar percent={bin.fillPercent} />
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-on-surface tabular-nums">
+                      {bin.batteryPercent}%
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-on-surface tabular-nums">
+                      {bin.temperatureC !== null ? `${bin.temperatureC}°C` : '—'}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted">
+                      {formatRelativeTime(bin.lastTelemetryAt)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge label={bin.status} tone={BIN_STATUS_TONE[bin.status]} />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedBinId(bin.id);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary-soft"
+                      >
+                        <Activity className="h-3 w-3" />
+                        <span>Inspect</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {filteredBins.length === 0 && (
+                  <tr>
+                    <td colSpan={9} className="px-4 py-8 text-center text-sm text-muted">
+                      {binsLoading
+                        ? 'Loading smart bins from SQLite...'
+                        : 'No smart bins match your current filter.'}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {selectedBinId !== null && (
+        <BinDetailModal
+          binId={selectedBinId}
+          authToken={authToken}
+          currentUser={currentUser}
+          onClose={() => setSelectedBinId(null)}
+          onChanged={() => {
+            onRefreshBins();
+            void loadFilteredBins();
+          }}
+        />
+      )}
 
       {/* Household Unique QR Codes Registry (Connected to SQLite backend) */}
       <section className="space-y-4 rounded-xl border border-border bg-surface p-5 shadow-xs">
@@ -352,7 +779,7 @@ export function BinsView({
         {!adminToken ? (
           <AdminAccessCard
             title="Unlock Household QR Registry"
-            description="Household addresses and unique QR tokens are protected so personal collection data is never exposed publicly."
+            description="Household addresses and unique QR tokens are protected so personal collection data is never exposed publicly. Sign in as admin/operator in Account & Users or unlock below."
             onAuthenticated={onAdminAuthenticated}
           />
         ) : (
@@ -563,103 +990,6 @@ export function BinsView({
           }}
         />
       )}
-
-      {/* Existing IoT Smart Bins Telemetry Table (preserved intact) */}
-      <PreviewNotice moduleName="IoT smart bins & telemetry" />
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-xs">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search bin code, zone, location..."
-            className="w-full rounded-lg border border-border bg-surface py-2 pr-3 pl-9 text-sm text-on-surface placeholder:text-muted focus:border-primary focus:outline-none"
-          />
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {STATUS_FILTERS.map((status) => (
-            <button
-              key={status}
-              type="button"
-              onClick={() => setStatusFilter(status)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                statusFilter === status
-                  ? 'border-primary bg-primary text-on-primary'
-                  : 'border-border bg-surface text-muted hover:bg-surface-muted hover:text-on-surface'
-              }`}
-            >
-              {status}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border bg-surface-muted/60 text-xs font-medium text-muted">
-              <tr>
-                <th className="px-4 py-3">Bin ID</th>
-                <th className="px-4 py-3">Location &amp; Zone</th>
-                <th className="px-4 py-3">Stream</th>
-                <th className="px-4 py-3">Fill Level</th>
-                <th className="px-4 py-3">Battery</th>
-                <th className="px-4 py-3">Temp</th>
-                <th className="px-4 py-3">Updated</th>
-                <th className="px-4 py-3">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/70">
-              {filtered.map((bin) => (
-                <tr key={bin.id} className="hover:bg-surface-muted/30">
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-on-surface">
-                    {bin.code}
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="text-sm font-medium text-on-surface">{bin.location}</p>
-                    <p className="text-xs text-muted">{bin.zone}</p>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-on-surface">{bin.stream}</td>
-                  <td className="px-4 py-3">
-                    <SparkBar percent={bin.fillPercent} />
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs text-on-surface tabular-nums">
-                    {bin.batteryPercent}%
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs text-on-surface tabular-nums">
-                    {bin.temperatureC}°C
-                  </td>
-                  <td className="px-4 py-3 text-xs text-muted">{bin.lastTelemetry}</td>
-                  <td className="px-4 py-3">
-                    <StatusBadge
-                      label={bin.status}
-                      tone={
-                        bin.status === 'Critical'
-                          ? 'danger'
-                          : bin.status === 'Attention'
-                            ? 'warn'
-                            : bin.status === 'Offline'
-                              ? 'neutral'
-                              : 'success'
-                      }
-                    />
-                  </td>
-                </tr>
-              ))}
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-sm text-muted">
-                    No smart bins match your current filter.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
     </div>
   );
 }

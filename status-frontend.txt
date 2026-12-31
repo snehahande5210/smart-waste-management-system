@@ -1,0 +1,41 @@
+﻿
+FullName                                                                       
+--------                                                                       
+C:\Users\saideep\Downloads\smart waste zip\src\App.tsx                         
+C:\Users\saideep\Downloads\smart waste zip\src\index.css                       
+C:\Users\saideep\Downloads\smart waste zip\src\main.tsx                        
+C:\Users\saideep\Downloads\smart waste zip\src\assets\images\dry-waste.jpg     
+C:\Users\saideep\Downloads\smart waste zip\src\assets\images\eco-dashboard-h...
+C:\Users\saideep\Downloads\smart waste zip\src\assets\images\garbage-truck.jpg 
+C:\Users\saideep\Downloads\smart waste zip\src\assets\images\recycling-facil...
+C:\Users\saideep\Downloads\smart waste zip\src\assets\images\smart-dustbins.jpg
+C:\Users\saideep\Downloads\smart waste zip\src\assets\images\wet-waste.jpg     
+C:\Users\saideep\Downloads\smart waste zip\src\components\AdminAccessCard.tsx  
+C:\Users\saideep\Downloads\smart waste zip\src\components\BinDetailModal.tsx   
+C:\Users\saideep\Downloads\smart waste zip\src\components\ComplaintDetailMod...
+C:\Users\saideep\Downloads\smart waste zip\src\components\KpiCard.tsx          
+C:\Users\saideep\Downloads\smart waste zip\src\components\LiveTrackingMap.tsx  
+C:\Users\saideep\Downloads\smart waste zip\src\components\QrStickerModal.tsx   
+C:\Users\saideep\Downloads\smart waste zip\src\components\Sidebar.tsx          
+C:\Users\saideep\Downloads\smart waste zip\src\components\SparkBar.tsx         
+C:\Users\saideep\Downloads\smart waste zip\src\components\StatusBadge.tsx      
+C:\Users\saideep\Downloads\smart waste zip\src\components\TopBar.tsx           
+C:\Users\saideep\Downloads\smart waste zip\src\data\previewData.ts             
+C:\Users\saideep\Downloads\smart waste zip\src\lib\api.ts                      
+C:\Users\saideep\Downloads\smart waste zip\src\lib\authApi.ts                  
+C:\Users\saideep\Downloads\smart waste zip\src\lib\binsApi.ts                  
+C:\Users\saideep\Downloads\smart waste zip\src\lib\collectionsApi.ts           
+C:\Users\saideep\Downloads\smart waste zip\src\lib\complaintsApi.ts            
+C:\Users\saideep\Downloads\smart waste zip\src\types\waste.ts                  
+C:\Users\saideep\Downloads\smart waste zip\src\views\AuthUsersView.tsx         
+C:\Users\saideep\Downloads\smart waste zip\src\views\BinsView.tsx              
+C:\Users\saideep\Downloads\smart waste zip\src\views\CitizenPortalView.tsx     
+C:\Users\saideep\Downloads\smart waste zip\src\views\ComplaintsView.tsx        
+C:\Users\saideep\Downloads\smart waste zip\src\views\DispatchView.tsx          
+C:\Users\saideep\Downloads\smart waste zip\src\views\LiveTrackingView.tsx      
+C:\Users\saideep\Downloads\smart waste zip\src\views\OverviewView.tsx          
+C:\Users\saideep\Downloads\smart waste zip\src\views\RecyclingView.tsx         
+C:\Users\saideep\Downloads\smart waste zip\src\views\SegregationView.tsx       
+C:\Users\saideep\Downloads\smart waste zip\src\views\SystemStatusView.tsx      
+
+

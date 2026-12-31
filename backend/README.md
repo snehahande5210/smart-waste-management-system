@@ -4,7 +4,7 @@ Backend foundation for **Sangamner Ward 4 — Smart Waste Management**.
 
 ## Overview
 
-This directory contains the shared backend foundation only. It provides:
+This directory contains the backend service for Sangamner Ward 4. It provides:
 
 - Centralized, validated runtime configuration (`src/config/env.ts`)
 - SQLite database client and infrastructure migration runner (`src/database/`)
@@ -15,7 +15,14 @@ This directory contains the shared backend foundation only. It provides:
 - Separated application factory (`src/app.ts`) and server process lifecycle (`src/server.ts`)
 - Deterministic foundation tests (`tests/foundation/`)
 
-Business modules (authentication, users, smart bins, telemetry, complaints, dispatch, recycling, etc.) are intentionally deferred for module-by-module implementation.
+Implemented business modules (registered in `src/server.ts` and mounted under `/api/v1`):
+
+- **Module 1 — Authentication, Authorization & User Management** (`src/modules/auth/`, migration `002_auth_users.sql`): scrypt password hashing, session tokens, RBAC (`admin`, `operator`, `worker`, `citizen`), profile/password/session management, admin user CRUD, bootstrap admin seeding.
+- **Module 2 — IoT Smart Bins & Telemetry** (`src/modules/bins/`, migration `003_smart_bins_telemetry.sql`): smart bins registry, `X-Sensor-Key` telemetry ingest, automated overflow/battery/temperature/offline alerts with deduplication and auto-resolution, maintenance mode, key rotation.
+- **Module 3 — Complaints Triage & Citizen Reporting Portal** (`src/modules/complaints/`, migration `004_complaints_triage.sql`): citizen complaint intake (anonymous or account-linked) with smart-bin linkage, public ticket tracker that hides reporter contact, staff triage queue and detail views, triage/status/severity/resolution updates with terminal-status protection, staff assignment, internal timeline notes, admin deletion, and submission rate limiting.
+- **QR Household Collection & Live Location Tracking** (`src/modules/collections/`, migration `001_household_qr_collections.sql`): household QR registry, pickup requests, consent-scoped GPS tracking, worker assignment, and admin live-tracking views.
+
+- **Module 4 — Collection Dispatch, Recycling Handoff, Municipal Ops, Notifications & Gemini AI** (`src/modules/dispatch/`, `src/modules/recycling/`, `src/modules/notifications/`, `src/modules/ops/`, `src/modules/ai/`, migration `005_dispatch_recycling_notifications.sql`): ward dispatch routes and stop tracking, MRF recycling batch weigh-in/processing lifecycle, audience-scoped notifications feed, cross-module ops report, and optional Gemini AI operational briefings.
 
 ## Technology Stack
 
@@ -37,26 +44,37 @@ backend/
       client.ts             # SQLite connection lifecycle and health check
       migrator.ts           # Infrastructure schema_migrations runner
       migrate.ts            # CLI entry point for migrations (up / status)
+      migrations/
+        001_household_qr_collections.sql
+        002_auth_users.sql
+        003_smart_bins_telemetry.sql
+        004_complaints_triage.sql
     common/
-      errors.ts             # AppError hierarchy (foundation errors only)
+      errors.ts             # AppError hierarchy shared by all modules
       logger.ts             # Structured JSON/pretty logger
       response.ts           # sendSuccess / sendError envelope helpers
       types.ts              # Shared types and Express Locals augmentation
     middleware/
       cors.ts               # Origin-checked CORS and preflight middleware
       errorHandler.ts       # 404 and centralized error-handling middleware
+      rateLimit.ts          # Reusable in-memory rate limiter
       requestId.ts          # X-Request-Id correlation middleware
       requestLogger.ts      # HTTP request lifecycle logger
+    modules/
+      auth/                 # Module 1: routes, service, repository, validation, password, middleware
+      bins/                 # Module 2: routes, service, repository, validation, types
+      complaints/           # Module 3: routes, service, repository, validation, types
+      collections/          # QR household collection & live GPS tracking
     routes/
       index.ts              # /health, /health/ready, and /api/v1 mount point
     app.ts                  # Importable Express app factory (no listen())
-    server.ts               # Bootstrap, DB init, server start, graceful shutdown
+    server.ts               # Bootstrap, DB init, module wiring, graceful shutdown
   tests/
-    foundation/
-      app.test.ts           # App bootstrap, health, readiness, errors, CORS
-      config.test.ts        # Environment validation tests
-      database.test.ts      # SQLite lifecycle and migration runner tests
-      logger.test.ts        # Log level filtering and formatting tests
+    foundation/             # App, config, database, logger suites
+    auth/                   # Module 1 RBAC and session suites
+    bins/                   # Module 2 telemetry and alert suites
+    complaints/             # Module 3 triage, privacy, and RBAC suites
+    collections/            # QR pickup and GPS consent suites
   .env.example              # Local environment template
   package.json              # Standalone backend manifest and scripts
   tsconfig.json             # Type checking configuration
@@ -109,10 +127,21 @@ npm run build
 npm start
 ```
 
-Endpoints available during the foundation phase:
+Endpoints:
 
 - `GET /health` — liveness check returning application status and database status summary
 - `GET /health/ready` — readiness check verifying live SQLite connectivity (`503` when unavailable)
+- `POST /api/v1/auth/register|login|logout|logout-all`, `GET/PATCH /api/v1/auth/me`, `POST /api/v1/auth/change-password`, `GET/DELETE /api/v1/auth/sessions[/:id]` — Module 1 session and profile management
+- `GET|POST|PATCH|DELETE /api/v1/users[...]` — Module 1 admin user CRUD (admin only)
+- `GET /api/v1/bins`, `GET /api/v1/bins/:id`, `GET /api/v1/bins/alerts`, `POST /api/v1/bins`, `PATCH/DELETE /api/v1/bins/:id`, `POST /api/v1/bins/:id/telemetry|empty|rotate-key`, `PATCH /api/v1/bins/alerts/:id/acknowledge|resolve` — Module 2 smart bins and telemetry
+- `GET /api/v1/complaints/summary`, `GET /api/v1/complaints/track/:ticketNo`, `POST /api/v1/complaints`, `GET /api/v1/complaints/my` — Module 3 public/citizen intake and tracking
+- `GET /api/v1/complaints`, `GET/DELETE /api/v1/complaints/:id`, `GET /api/v1/complaints/staff`, `PATCH /api/v1/complaints/:id/triage|assign`, `POST /api/v1/complaints/:id/notes` — Module 3 staff triage queue and lifecycle
+- `/api/v1/collections/...` — QR household registry, pickup requests, consent-scoped GPS tracking, and admin live-tracking endpoints
+- `GET|POST|PATCH|DELETE /api/v1/dispatch[/:id]`, `GET /api/v1/dispatch/summary`, `POST /api/v1/dispatch/:id/stops|start|complete|cancel`, `POST /api/v1/dispatch/:id/stops/:stopId/complete|skip` — Module 4 collection dispatch routes
+- `GET|POST|PATCH|DELETE /api/v1/recycling[/:id]`, `GET /api/v1/recycling/summary`, `PATCH /api/v1/recycling/:id/verify|process` — Module 4 recycling handoff batches
+- `GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count`, `PATCH /api/v1/notifications/:id/read`, `POST /api/v1/notifications/read-all` — Module 4 notifications feed
+- `GET /api/v1/ops/report` — Module 4 aggregated municipal operations report (admin/operator)
+- `GET /api/v1/ai/status`, `POST /api/v1/ai/insights` — Module 4 Gemini AI capability status & operational briefings
 
 ## API Conventions
 
@@ -144,7 +173,7 @@ Every response includes an `X-Request-Id` header. Future business module routes 
 
 The foundation uses Node's built-in `node:sqlite` (`DatabaseSync`) with WAL mode (for file-backed databases), `foreign_keys = ON`, and `busy_timeout = 5000`.
 
-Migrations live in `src/database/migrations/` as ordered `.sql` files (no business migrations exist yet). The migrator maintains the infrastructure-only `schema_migrations` table.
+Migrations live in `src/database/migrations/` as ordered `.sql` files (`001`–`005` are applied: QR household collection, auth users, smart bins telemetry, complaints triage, and dispatch/recycling/notifications). The migrator maintains the `schema_migrations` table.
 
 ```bash
 # Apply pending migrations
@@ -159,10 +188,10 @@ To migrate to another database engine (e.g., PostgreSQL) in the future, replace 
 ## Testing & Verification
 
 ```bash
-# Run foundation tests once
+# Run all module and foundation tests once
 npm test
 
-# Run foundation tests in watch mode
+# Run tests in watch mode
 npm run test:watch
 
 # Type check

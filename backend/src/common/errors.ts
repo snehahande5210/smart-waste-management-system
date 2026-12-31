@@ -53,6 +53,12 @@ export class ConflictError extends AppError {
   }
 }
 
+export class TooManyRequestsError extends AppError {
+  constructor(message = 'Too many requests. Please try again later.', details?: unknown) {
+    super({ statusCode: 429, code: 'TOO_MANY_REQUESTS', message, details });
+  }
+}
+
 export class ServiceUnavailableError extends AppError {
   constructor(message = 'Service unavailable', details?: unknown) {
     super({ statusCode: 503, code: 'SERVICE_UNAVAILABLE', message, details });

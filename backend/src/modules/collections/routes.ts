@@ -1,7 +1,10 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import type { DatabaseSync } from 'node:sqlite';
+import { ForbiddenError, UnauthorizedError } from '../../common/errors.js';
 import { sendSuccess } from '../../common/response.js';
 import type { ModuleRouteDefinition } from '../../common/types.js';
+import { createRateLimiter } from '../../middleware/rateLimit.js';
+import type { AuthService } from '../auth/service.js';
 import { createCollectionsRepository } from './repository.js';
 import { createCollectionsService } from './service.js';
 import {
@@ -33,6 +36,7 @@ function extractTrackingToken(req: Request): string | undefined {
 export interface CollectionsModuleOptions {
   db: DatabaseSync;
   adminAccessKey: string;
+  authService?: AuthService;
 }
 
 export function createCollectionsRouter(options: CollectionsModuleOptions): Router {
@@ -45,10 +49,43 @@ export function createCollectionsRouter(options: CollectionsModuleOptions): Rout
   });
 
   const router = Router();
+  const adminSessionRateLimit = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 30,
+    message: 'Too many admin unlock attempts. Please wait before trying again.',
+  });
 
-  const requireAdmin = (req: Request, _res: Response, next: NextFunction): void => {
+  const requireAdmin = (req: Request, res: Response, next: NextFunction): void => {
+    const token = extractBearerToken(req);
+    if (!token) {
+      next(new UnauthorizedError('Admin authentication required'));
+      return;
+    }
+
+    // 1. Prefer Module 1 RBAC user session if authService is wired.
+    if (options.authService) {
+      try {
+        const auth = options.authService.verifyToken(token);
+        if (auth.user.role !== 'admin' && auth.user.role !== 'operator') {
+          next(new ForbiddenError('Admin or operator role is required for this action'));
+          return;
+        }
+        res.locals.auth = auth;
+        res.locals.authToken = token;
+        next();
+        return;
+      } catch (err) {
+        if (err instanceof ForbiddenError) {
+          next(err);
+          return;
+        }
+        // Otherwise fall through to legacy admin access key session check.
+      }
+    }
+
+    // 2. Backwards-compatible ADMIN_ACCESS_KEY session token check.
     try {
-      service.verifyAdminToken(extractBearerToken(req));
+      service.verifyAdminToken(token);
       next();
     } catch (err) {
       next(err);
@@ -111,7 +148,7 @@ export function createCollectionsRouter(options: CollectionsModuleOptions): Rout
 
   // ---- Admin authentication ----
 
-  router.post('/admin/session', (req, res, next) => {
+  router.post('/admin/session', adminSessionRateLimit, (req, res, next) => {
     try {
       const { accessKey } = parseAdminLoginInput(req.body);
       const session = service.createAdminSession(accessKey);

@@ -1,0 +1,43 @@
+﻿
+FullName                                                                                  
+--------                                                                                  
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\auth\middleware.ts         
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\auth\password.ts           
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\auth\repository.ts         
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\auth\routes.ts             
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\auth\service.ts            
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\auth\types.ts              
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\auth\validation.ts         
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\bins\repository.ts         
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\bins\routes.ts             
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\bins\service.ts            
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\bins\types.ts              
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\bins\validation.ts         
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\collections\repository.ts  
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\collections\routes.ts      
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\collections\service.ts     
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\collections\types.ts       
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\collections\validation.ts  
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\complaints\repository.ts   
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\complaints\routes.ts       
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\complaints\service.ts      
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\complaints\types.ts        
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\complaints\validation.ts   
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\dispatch\repository.ts     
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\dispatch\routes.ts         
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\dispatch\service.ts        
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\dispatch\types.ts          
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\dispatch\validation.ts     
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\notifications\repository.ts
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\notifications\routes.ts    
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\notifications\service.ts   
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\notifications\types.ts     
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\notifications\validation.ts
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\recycling\repository.ts    
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\recycling\routes.ts        
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\recycling\service.ts       
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\recycling\types.ts         
+C:\Users\saideep\Downloads\smart waste zip\backend\src\modules\recycling\validation.ts    
+
+
+

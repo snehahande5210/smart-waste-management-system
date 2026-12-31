@@ -12,7 +12,7 @@
     "start": "node dist/server.js",
     "build": "tsc -p tsconfig.build.json && node -e \"import('node:fs').then(fs => { fs.mkdirSync('dist/database/migrations', { recursive: true }); fs.cpSync('src/database/migrations', 'dist/database/migrations', { recursive: true }); })\"",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test \"tests/foundation/*.test.ts\" \"tests/collections/*.test.ts\"",
+    "test": "tsx --test \"tests/foundation/*.test.ts\" \"tests/collections/*.test.ts\" \"tests/auth/*.test.ts\" \"tests/bins/*.test.ts\" \"tests/complaints/*.test.ts\" \"tests/dispatch/*.test.ts\" \"tests/recycling/*.test.ts\" \"tests/ops/*.test.ts\" \"tests/ai/*.test.ts\" \"tests/staff/*.test.ts\" \"tests/corporation/*.test.ts\"",
     "test:watch": "tsx --test --watch \"tests/foundation/*.test.ts\"",
     "db:migrate": "tsx src/database/migrate.ts up",
     "db:status": "tsx src/database/migrate.ts status",
