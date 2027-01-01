@@ -1,0 +1,47 @@
+# Render Blueprint for the Smart Waste Management Backend
+# Manual deployment: connect your GitHub repo in the Render Dashboard
+# (New -> Blueprint) or configure a Web Service manually with these values.
+services:
+  - type: web
+    name: smart-waste-backend
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health/ready
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: API_PREFIX
+        value: /api/v1
+      - key: LOG_LEVEL
+        value: info
+      - key: SHUTDOWN_TIMEOUT_MS
+        value: 10000
+      - key: AUTH_SESSION_TTL_HOURS
+        value: 24
+      - key: AI_MODEL
+        value: gemini-2.0-flash
+      # Set manually in the Render dashboard (do NOT commit real values):
+      - key: DATABASE_PATH
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: ADMIN_ACCESS_KEY
+        sync: false
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+    # Optional persistent disk for SQLite on paid Render plans (Starter+):
+    # disk:
+    #   name: smart-waste-sqlite
+    #   mountPath: /var/data
+    #   sizeGB: 1

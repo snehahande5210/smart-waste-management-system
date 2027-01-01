@@ -1,2 +1,26 @@
-
+# Dependencies
 node_modules/
+backend/node_modules/
+
+# Build output
+dist/
+backend/dist/
+
+# Environment & secrets (never commit real credentials)
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# SQLite databases & local runtime data
+backend/data/
+*.db
+*.db-shm
+*.db-wal
+
+# Logs & local installers/scratch files
+*.log
+*.msi
+backend/tmp-*.ts

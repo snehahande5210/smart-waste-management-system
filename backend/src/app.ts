@@ -23,6 +23,9 @@ export function createApp(options: CreateAppOptions): Application {
 
   const app = express();
   app.disable('x-powered-by');
+  if (config.isProduction) {
+    app.set('trust proxy', 1);
+  }
 
   app.locals.config = config;
   app.locals.database = database;

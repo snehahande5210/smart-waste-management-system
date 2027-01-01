@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 
 const ALLOWED_METHODS = 'GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS';
-const ALLOWED_HEADERS = 'Content-Type,Authorization,X-Request-Id';
+const ALLOWED_HEADERS = 'Content-Type,Authorization,X-Request-Id,X-Tracking-Token,X-Sensor-Key';
 
 export function createCorsMiddleware(allowedOrigins: readonly string[]) {
   const allowedSet = new Set(allowedOrigins);
